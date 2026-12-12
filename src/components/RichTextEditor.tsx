@@ -40,12 +40,14 @@ interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
+  onImagePaste?: (files: File[]) => void;
 }
 
 export default function RichTextEditor({
   value,
   onChange,
   placeholder = "Write event summary, speaker details, highlights, bullet points...",
+  onImagePaste,
 }: RichTextEditorProps) {
   const editor = useEditor({
     extensions: [
@@ -69,6 +71,25 @@ export default function RichTextEditor({
     ],
     content: value,
     immediatelyRender: false,
+    editorProps: {
+      handlePaste: (_view, event) => {
+        if (!onImagePaste || !event.clipboardData?.items) return false;
+        const imageFiles: File[] = [];
+        for (let i = 0; i < event.clipboardData.items.length; i++) {
+          const item = event.clipboardData.items[i];
+          if (item.type.startsWith("image/")) {
+            const file = item.getAsFile();
+            if (file) imageFiles.push(file);
+          }
+        }
+        if (imageFiles.length > 0) {
+          event.preventDefault();
+          onImagePaste(imageFiles);
+          return true;
+        }
+        return false;
+      },
+    },
     onUpdate: ({ editor }) => {
       onChange(editor.getHTML());
     },

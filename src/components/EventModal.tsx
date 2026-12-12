@@ -64,6 +64,7 @@ export default function EventModal({
   const [descriptionHtml, setDescriptionHtml] = useState("");
   const [images, setImages] = useState<EventImage[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState("");
+  const [pasteNotice, setPasteNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -98,10 +99,7 @@ export default function EventModal({
 
   if (!open) return null;
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
+  const addImageFiles = async (files: FileList | File[], fromPaste = false) => {
     const added: EventImage[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -110,11 +108,43 @@ export default function EventModal({
       added.push({
         id: `${Date.now()}-${i}`,
         url: compressed,
-        caption: file.name.replace(/\.[^.]+$/, ""),
+        caption: fromPaste
+          ? `Pasted photo ${images.length + added.length + 1}`
+          : file.name.replace(/\.[^.]+$/, ""),
       });
     }
-    setImages((prev) => [...prev, ...added]);
+    if (added.length > 0) {
+      setImages((prev) => [...prev, ...added]);
+      if (fromPaste) {
+        setPasteNotice(
+          `Added ${added.length} pasted image(s) to Event Posters & Photos`
+        );
+        setTimeout(() => setPasteNotice(""), 3000);
+      }
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    await addImageFiles(files, false);
     e.target.value = "";
+  };
+
+  const handleModalPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const imageFiles: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith("image/")) {
+        const file = items[i].getAsFile();
+        if (file) imageFiles.push(file);
+      }
+    }
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      void addImageFiles(imageFiles, true);
+    }
   };
 
   const handleAddImageUrl = () => {
@@ -167,7 +197,10 @@ export default function EventModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div
+      onPaste={handleModalPaste}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto"
+    >
       <div className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 my-8 overflow-hidden flex flex-col max-h-[92vh]">
         <div className="flex items-center justify-between bg-ieee-navy px-6 py-4 text-white shrink-0">
           <div>
@@ -334,15 +367,27 @@ export default function EventModal({
             <RichTextEditor
               value={descriptionHtml}
               onChange={setDescriptionHtml}
+              onImagePaste={(files) => void addImageFiles(files, true)}
             />
+            {pasteNotice && (
+              <p className="mt-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2.5 py-1">
+                ✓ {pasteNotice}
+              </p>
+            )}
           </div>
 
           {/* Event Photos & Posters */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Event Posters &amp; Photos ({images.length})
-              </label>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Event Posters &amp; Photos ({images.length})
+                </label>
+                <p className="text-[11px] text-slate-400">
+                  Tip: Copy any photo/screenshot and press Ctrl+V in the editor
+                  or modal to paste it here
+                </p>
+              </div>
               <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-lg border border-ieee-navy/30 bg-ieee-ice px-3 py-1.5 text-xs font-semibold text-ieee-navy hover:bg-ieee-navy hover:text-white transition-colors">
                 <Upload className="w-3.5 h-3.5" />
                 Upload Photos / Flyers
