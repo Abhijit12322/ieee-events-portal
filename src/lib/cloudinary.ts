@@ -1,9 +1,29 @@
 import crypto from "crypto";
 
 function getCloudinaryConfig() {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
-  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+  let cloudName = (
+    process.env.CLOUDINARY_CLOUD_NAME ||
+    process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ||
+    ""
+  ).trim();
+  let apiKey = (process.env.CLOUDINARY_API_KEY || "").trim();
+  let apiSecret = (process.env.CLOUDINARY_API_SECRET || "").trim();
+
+  // Support Vercel's Cloudinary integration CLOUDINARY_URL=cloudinary://key:secret@cloud_name
+  const cloudinaryUrl = (process.env.CLOUDINARY_URL || "").trim();
+  if ((!cloudName || !apiKey || !apiSecret) && cloudinaryUrl) {
+    try {
+      const parsed = new URL(cloudinaryUrl);
+      if (parsed.protocol === "cloudinary:") {
+        apiKey = apiKey || decodeURIComponent(parsed.username);
+        apiSecret = apiSecret || decodeURIComponent(parsed.password);
+        cloudName = cloudName || parsed.hostname;
+      }
+    } catch {
+      // Ignore malformed CLOUDINARY_URL
+    }
+  }
+
   if (!cloudName || !apiKey || !apiSecret) {
     return null;
   }
@@ -40,21 +60,26 @@ export async function uploadToCloudinary(
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = signParams({ folder, timestamp }, cfg.apiSecret);
 
-  const form = new FormData();
-  form.append("file", dataUrl);
-  form.append("folder", folder);
-  form.append("timestamp", String(timestamp));
-  form.append("api_key", cfg.apiKey);
-  form.append("signature", signature);
+  const body = new URLSearchParams({
+    file: dataUrl,
+    folder,
+    timestamp: String(timestamp),
+    api_key: cfg.apiKey,
+    signature,
+  });
 
   const res = await fetch(
     `https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/upload`,
-    { method: "POST", body: form }
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    }
   );
 
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.error?.message || "Cloudinary upload failed.");
+    throw new Error(data.error?.message || `Cloudinary HTTP ${res.status}`);
   }
 
   return {
@@ -70,15 +95,20 @@ export async function deleteFromCloudinary(publicId: string): Promise<void> {
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = signParams({ public_id: publicId, timestamp }, cfg.apiSecret);
 
-  const form = new FormData();
-  form.append("public_id", publicId);
-  form.append("timestamp", String(timestamp));
-  form.append("api_key", cfg.apiKey);
-  form.append("signature", signature);
+  const body = new URLSearchParams({
+    public_id: publicId,
+    timestamp: String(timestamp),
+    api_key: cfg.apiKey,
+    signature,
+  });
 
   await fetch(
     `https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/destroy`,
-    { method: "POST", body: form }
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    }
   ).catch((err) => {
     console.warn("Cloudinary delete warning:", err);
   });

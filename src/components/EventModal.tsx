@@ -119,13 +119,19 @@ export default function EventModal({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ dataUrl: compressed }),
           });
+          const uploadData = await uploadRes.json().catch(() => ({}));
           if (uploadRes.ok) {
-            const uploadData = await uploadRes.json();
             url = uploadData.url || compressed;
             publicId = uploadData.publicId;
             if (uploadData.storage === "cloudinary") {
               usedCloudinary = true;
             }
+          } else {
+            setError(
+              `Cloudinary upload error: ${
+                uploadData.error || uploadRes.statusText
+              } (using fallback)`
+            );
           }
         } catch {
           // Fall back to compressed inline data URL if upload endpoint fails
