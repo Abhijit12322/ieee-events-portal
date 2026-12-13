@@ -2,6 +2,7 @@ export interface EventImage {
   id: string;
   url: string;
   caption?: string;
+  publicId?: string;
 }
 
 export interface EventRecord {

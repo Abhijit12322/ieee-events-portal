@@ -65,6 +65,7 @@ export default function EventModal({
   const [images, setImages] = useState<EventImage[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState("");
   const [pasteNotice, setPasteNotice] = useState("");
+  const [uploadingImages, setUploadingImages] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -100,27 +101,56 @@ export default function EventModal({
   if (!open) return null;
 
   const addImageFiles = async (files: FileList | File[], fromPaste = false) => {
-    const added: EventImage[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      if (!file.type.startsWith("image/")) continue;
-      const compressed = await compressImageFile(file);
-      added.push({
-        id: `${Date.now()}-${i}`,
-        url: compressed,
-        caption: fromPaste
-          ? `Pasted photo ${images.length + added.length + 1}`
-          : file.name.replace(/\.[^.]+$/, ""),
-      });
-    }
-    if (added.length > 0) {
-      setImages((prev) => [...prev, ...added]);
-      if (fromPaste) {
-        setPasteNotice(
-          `Added ${added.length} pasted image(s) to Event Posters & Photos`
-        );
-        setTimeout(() => setPasteNotice(""), 3000);
+    setUploadingImages(true);
+    setError("");
+    try {
+      const added: EventImage[] = [];
+      let usedCloudinary = false;
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (!file.type.startsWith("image/")) continue;
+        const compressed = await compressImageFile(file);
+
+        let url = compressed;
+        let publicId: string | undefined;
+        try {
+          const uploadRes = await fetch("/api/upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ dataUrl: compressed }),
+          });
+          if (uploadRes.ok) {
+            const uploadData = await uploadRes.json();
+            url = uploadData.url || compressed;
+            publicId = uploadData.publicId;
+            if (uploadData.storage === "cloudinary") {
+              usedCloudinary = true;
+            }
+          }
+        } catch {
+          // Fall back to compressed inline data URL if upload endpoint fails
+        }
+
+        added.push({
+          id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+          url,
+          publicId,
+          caption: fromPaste ? "" : file.name.replace(/\.[^.]+$/, ""),
+        });
       }
+      if (added.length > 0) {
+        setImages((prev) => [...prev, ...added]);
+        if (fromPaste || usedCloudinary) {
+          setPasteNotice(
+            usedCloudinary
+              ? `Uploaded ${added.length} photo(s) to Cloudinary (URL saved)`
+              : `Added ${added.length} pasted photo(s) to Event Posters & Photos`
+          );
+          setTimeout(() => setPasteNotice(""), 3500);
+        }
+      }
+    } finally {
+      setUploadingImages(false);
     }
   };
 
@@ -390,7 +420,7 @@ export default function EventModal({
               </div>
               <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-lg border border-ieee-navy/30 bg-ieee-ice px-3 py-1.5 text-xs font-semibold text-ieee-navy hover:bg-ieee-navy hover:text-white transition-colors">
                 <Upload className="w-3.5 h-3.5" />
-                Upload Photos / Flyers
+                {uploadingImages ? "Uploading..." : "Upload Photos / Flyers"}
                 <input
                   type="file"
                   accept="image/*"
@@ -477,11 +507,13 @@ export default function EventModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || uploadingImages}
               className="inline-flex items-center gap-2 rounded-lg bg-ieee-navy px-5 py-2 text-sm font-semibold text-white hover:bg-ieee-dark disabled:opacity-60 transition-colors"
             >
               <Save className="w-4 h-4" />
-              {saving
+              {uploadingImages
+                ? "Uploading Photos..."
+                : saving
                 ? "Saving..."
                 : event
                 ? "Update Event"

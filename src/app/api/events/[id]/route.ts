@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { computeEventDiff, recordAuditLog } from "@/lib/audit";
+import { deleteFromCloudinary } from "@/lib/cloudinary";
+import { EventImage } from "@/lib/types";
 
 export async function GET(
   _req: NextRequest,
@@ -117,6 +119,19 @@ export async function PATCH(
       },
     });
 
+    // Clean up any Cloudinary images removed during this edit
+    if (Array.isArray(existing.images) && Array.isArray(updateData.images)) {
+      const prevImgs = existing.images as unknown as EventImage[];
+      const nextIds = new Set(
+        (updateData.images as unknown as EventImage[]).map((img) => img.id)
+      );
+      for (const prevImg of prevImgs) {
+        if (prevImg.publicId && !nextIds.has(prevImg.id)) {
+          await deleteFromCloudinary(prevImg.publicId);
+        }
+      }
+    }
+
     await recordAuditLog({
       action: "UPDATE",
       entityType: "EVENT",
@@ -175,6 +190,16 @@ export async function DELETE(
         },
       },
     });
+
+    // Clean up all Cloudinary images belonging to this deleted event
+    if (Array.isArray(existing.images)) {
+      const imgs = existing.images as unknown as EventImage[];
+      for (const img of imgs) {
+        if (img.publicId) {
+          await deleteFromCloudinary(img.publicId);
+        }
+      }
+    }
 
     await prisma.event.delete({ where: { id } });
 

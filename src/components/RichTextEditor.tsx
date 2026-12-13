@@ -84,6 +84,7 @@ export default function RichTextEditor({
         }
         if (imageFiles.length > 0) {
           event.preventDefault();
+          event.stopPropagation();
           onImagePaste(imageFiles);
           return true;
         }

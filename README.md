@@ -17,6 +17,7 @@ A full-stack Next.js (App Router) + Prisma + PostgreSQL application designed for
 3. **Set Environment Variables in Vercel**:
    - `DATABASE_URL` = your PostgreSQL connection string
    - `JWT_SECRET` = a random 32+ character secret string
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` *(recommended — 25 GB free image storage so Neon only stores text & short URLs)*
 4. **Initialize Database Schema**:
    ```bash
    npx prisma db push
