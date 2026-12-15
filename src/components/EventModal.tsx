@@ -5,6 +5,8 @@ import { X, Upload, Trash2, ImagePlus, Save } from "lucide-react";
 import RichTextEditor from "./RichTextEditor";
 import { EventImage, EventRecord } from "@/lib/types";
 
+const PRESET_ORGANIZERS = ["IEEE DU SB", "IEEE SBC DU", "IEEE AP-S", "IEEE SIGHT"];
+
 interface EventModalProps {
   open: boolean;
   event?: EventRecord | null;
@@ -60,6 +62,7 @@ export default function EventModal({
   const [location, setLocation] = useState("");
   const [mode, setMode] = useState("Offline");
   const [organizer, setOrganizer] = useState("IEEE DU SB");
+  const [customOrganizer, setCustomOrganizer] = useState("");
   const [speakers, setSpeakers] = useState("");
   const [descriptionHtml, setDescriptionHtml] = useState("");
   const [images, setImages] = useState<EventImage[]>([]);
@@ -78,7 +81,14 @@ export default function EventModal({
       setDuration(event.duration || "");
       setLocation(event.location || "");
       setMode(event.mode || "Offline");
-      setOrganizer(event.organizer || "IEEE DU SB");
+      const org = event.organizer || "IEEE DU SB";
+      if (PRESET_ORGANIZERS.includes(org)) {
+        setOrganizer(org);
+        setCustomOrganizer("");
+      } else {
+        setOrganizer("Other");
+        setCustomOrganizer(org);
+      }
       setSpeakers(event.speakers || "");
       setDescriptionHtml(event.descriptionHtml || "");
       setImages(Array.isArray(event.images) ? event.images : []);
@@ -91,6 +101,7 @@ export default function EventModal({
       setLocation("");
       setMode("Offline");
       setOrganizer("IEEE DU SB");
+      setCustomOrganizer("");
       setSpeakers("");
       setDescriptionHtml("<p></p>");
       setImages([]);
@@ -201,6 +212,11 @@ export default function EventModal({
       const url = event ? `/api/events/${event.id}` : "/api/events";
       const method = event ? "PATCH" : "POST";
 
+      const finalOrganizer =
+        organizer === "Other"
+          ? customOrganizer.trim() || "Other"
+          : organizer;
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -212,7 +228,7 @@ export default function EventModal({
           duration: duration || null,
           location: location || null,
           mode,
-          organizer,
+          organizer: finalOrganizer,
           speakers: speakers || null,
           descriptionHtml,
           images,
@@ -323,9 +339,26 @@ export default function EventModal({
                 <option value="IEEE SBC DU">IEEE MTT-S SBC DU</option>
                 <option value="IEEE AP-S">IEEE AP-S SBC DU</option>
                 <option value="IEEE SIGHT">IEEE SIGHT</option>
+                <option value="Other">Other</option>
               </select>
             </div>
           </div>
+
+          {organizer === "Other" && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
+                Custom Organizer / Chapter Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={customOrganizer}
+                onChange={(e) => setCustomOrganizer(e.target.value)}
+                placeholder="e.g. IEEE Computer Society DU, IEEE WIE, etc."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-ieee-navy focus:outline-none"
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">

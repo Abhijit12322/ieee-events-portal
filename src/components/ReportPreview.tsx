@@ -63,23 +63,13 @@ export default function ReportPreview({
       <div className="mx-auto max-w-4xl space-y-8">
         {/* Cover Page */}
         <div className="print-page-break rounded-xl border border-slate-300 bg-white p-10 sm:p-14 shadow-sm min-h-[540px] flex flex-col justify-between">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-            <div>
-              <div className="text-sm font-bold tracking-wider text-ieee-navy">
-                IEEE | MTT-S
-              </div>
-              <div className="text-[11px] font-semibold text-slate-600">
-                IEEE MTT-S SBC DIBRUGARH UNIV
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-sm font-bold tracking-wider text-ieee-navy">
-                IEEE
-              </div>
-              <div className="text-[11px] font-semibold text-slate-600">
-                Dibrugarh University Student Branch
-              </div>
-            </div>
+          <div className="flex items-center justify-center border-b border-slate-200 pb-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/SB_logo.png"
+              alt="IEEE Dibrugarh University Student Branch"
+              className="h-14 sm:h-16 w-auto object-contain"
+            />
           </div>
 
           <div className="my-auto py-16 text-center space-y-4">

@@ -15,6 +15,8 @@ import {
   UnderlineType,
   WidthType,
 } from "docx";
+import fs from "fs/promises";
+import path from "path";
 import * as cheerio from "cheerio";
 import type { AnyNode } from "domhandler";
 import { EventImage } from "./types";
@@ -232,20 +234,44 @@ export async function generateIeeeEventsDocx(
   const docTitle = options?.title || "IEEE Events Lists";
   const docSubtitle = options?.subtitle || `From ${yearRange}`;
 
+  let sbLogoBuffer: Buffer | null = null;
+  for (const candidate of [
+    path.join(process.cwd(), "public", "SB_logo.png"),
+    path.join(process.cwd(), "SB_logo.png"),
+  ]) {
+    try {
+      sbLogoBuffer = await fs.readFile(candidate);
+      break;
+    } catch {
+      // try next path
+    }
+  }
+
   // 1. Cover Page
   const coverChildren: Paragraph[] = [
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { after: 120 },
-      children: [
-        new TextRun({
-          text: "IEEE MTT-S SBC DIBRUGARH UNIV   |   IEEE DIBRUGARH UNIVERSITY STUDENT BRANCH",
-          bold: true,
-          size: 20,
-          color: "00629B",
-          font: "Calibri",
-        }),
-      ],
+      children: sbLogoBuffer
+        ? [
+            new ImageRun({
+              data: sbLogoBuffer,
+              type: "png",
+              transformation: {
+                width: 340,
+                height: 65,
+              },
+            }),
+          ]
+        : [
+            new TextRun({
+              text: "IEEE DIBRUGARH UNIVERSITY STUDENT BRANCH",
+              bold: true,
+              size: 24,
+              color: "00629B",
+              font: "Calibri",
+            }),
+          ],
     }),
     new Paragraph({
       spacing: { before: 2400, after: 240 },
