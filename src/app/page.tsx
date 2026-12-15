@@ -17,7 +17,6 @@ import {
   Calendar,
   Globe,
   MapPin,
-  Sparkles,
   Database,
   ExternalLink,
 } from "lucide-react";
@@ -45,7 +44,6 @@ export default function HomePage() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventRecord | null>(null);
-  const [seeding, setSeeding] = useState(false);
   const [gdocsModalOpen, setGdocsModalOpen] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -175,25 +173,6 @@ export default function HomePage() {
     } else {
       const data = await res.json().catch(() => ({}));
       alert(data.error || "Failed to delete event.");
-    }
-  };
-
-  const handleSeedEvents = async () => {
-    if (!user) {
-      setAuthModalOpen(true);
-      return;
-    }
-    setSeeding(true);
-    try {
-      const res = await fetch("/api/events/seed", { method: "POST" });
-      if (res.ok) {
-        await loadData();
-      } else {
-        const data = await res.json().catch(() => ({}));
-        alert(data.error || "Failed to import initial events.");
-      }
-    } finally {
-      setSeeding(false);
     }
   };
 
@@ -455,31 +434,6 @@ export default function HomePage() {
                 Add Event
               </button>
             </div>
-          </div>
-        )}
-
-        {/* Seed Banner when Empty */}
-        {!loading && !dbError && events.length === 0 && activeTab === "events" && (
-          <div className="rounded-xl border border-ieee-navy/25 bg-ieee-ice/60 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <Sparkles className="w-6 h-6 text-ieee-navy shrink-0 mt-0.5" />
-              <div>
-                <h3 className="font-semibold text-slate-900">
-                  Import Your Existing IEEE Events (2023–2026)
-                </h3>
-                <p className="text-sm text-slate-600 mt-0.5">
-                  Your database is currently empty. Import all 39 events from
-                  your IEEE Dibrugarh University Events PDF in one click.
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={handleSeedEvents}
-              disabled={seeding}
-              className="shrink-0 rounded-lg bg-ieee-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-ieee-dark disabled:opacity-60"
-            >
-              {seeding ? "Importing..." : "Import 39 IEEE Events"}
-            </button>
           </div>
         )}
 
