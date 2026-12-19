@@ -39,6 +39,8 @@ export default function ReportPreview({
           </h3>
           <p className="text-xs text-slate-500">
             Mirrors the official IEEE Dibrugarh University Events Report layout
+            (in print dialog, uncheck &ldquo;Headers and footers&rdquo; for a
+            clean PDF)
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -149,7 +151,7 @@ export default function ReportPreview({
               key={year}
               className="print-page-break print-sheet rounded-xl border border-slate-300 bg-white p-8 sm:p-12 shadow-sm space-y-8 print:rounded-none print:border-0 print:shadow-none print:p-2"
             >
-              <h2 className="text-center text-2xl font-extrabold underline underline-offset-4 tracking-wide text-slate-900">
+              <h2 className="print-heading-keep text-center text-2xl font-extrabold underline underline-offset-4 tracking-wide text-slate-900">
                 IEEE DIBRUGARH UNIVERSITY EVENTS {year}
               </h2>
 
@@ -157,29 +159,31 @@ export default function ReportPreview({
                 {yearEvents.map((ev, idx) => (
                   <div
                     key={ev.id}
-                    className="print-avoid-break space-y-2.5 pb-6 border-b border-slate-200 last:border-b-0"
+                    className="space-y-2.5 pb-6 border-b border-slate-200 last:border-b-0 print:border-slate-300"
                   >
-                    <h3 className="text-lg font-bold text-slate-900">
-                      <span>{idx + 1}. </span>
-                      <span className="underline underline-offset-2">
-                        {ev.title}
-                      </span>
-                    </h3>
+                    <div className="print-heading-keep space-y-1.5">
+                      <h3 className="text-lg font-bold text-slate-900">
+                        <span>{idx + 1}. </span>
+                        <span className="underline underline-offset-2">
+                          {ev.title}
+                        </span>
+                      </h3>
 
-                    <div className="text-xs italic text-slate-500 flex flex-wrap gap-x-3 gap-y-1">
-                      <span>{ev.dateText}</span>
-                      {ev.duration && <span>• {ev.duration}</span>}
-                      {ev.location && <span>• {ev.location}</span>}
-                      <span>• {ev.mode}</span>
-                      <span>• {ev.organizer}</span>
+                      <div className="text-xs italic text-slate-500 flex flex-wrap gap-x-3 gap-y-1">
+                        <span>{ev.dateText}</span>
+                        {ev.duration && <span>• {ev.duration}</span>}
+                        {ev.location && <span>• {ev.location}</span>}
+                        <span>• {ev.mode}</span>
+                        <span>• {ev.organizer}</span>
+                      </div>
+
+                      {ev.speakers && (
+                        <p className="text-sm text-slate-800">
+                          <strong className="font-semibold">Speakers:</strong>{" "}
+                          {ev.speakers}
+                        </p>
+                      )}
                     </div>
-
-                    {ev.speakers && (
-                      <p className="text-sm text-slate-800">
-                        <strong className="font-semibold">Speakers:</strong>{" "}
-                        {ev.speakers}
-                      </p>
-                    )}
 
                     {ev.descriptionHtml && (
                       <div
@@ -199,7 +203,7 @@ export default function ReportPreview({
                         {ev.images.map((img, i) => (
                           <figure
                             key={img.id || i}
-                            className="print-avoid-break rounded-lg border border-slate-200 overflow-hidden bg-white"
+                            className="print-avoid-break rounded-lg border border-slate-200 overflow-hidden bg-white print:border-0 print:rounded-none"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img

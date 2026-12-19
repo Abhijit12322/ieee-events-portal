@@ -560,8 +560,16 @@ export async function generateIeeeEventsDocx(
     new Paragraph({ children: [new PageBreak()] }),
   ];
 
-  const noBorder = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
-  const invisibleBorders = {
+  const noBorder = { style: BorderStyle.NIL, size: 0, color: "FFFFFF" };
+  const invisibleTableBorders = {
+    top: noBorder,
+    bottom: noBorder,
+    left: noBorder,
+    right: noBorder,
+    insideHorizontal: noBorder,
+    insideVertical: noBorder,
+  };
+  const invisibleCellBorders = {
     top: noBorder,
     bottom: noBorder,
     left: noBorder,
@@ -716,76 +724,112 @@ export async function generateIeeeEventsDocx(
             );
           }
         } else if (resolvedList.length > 1) {
-          const gridRows: TableRow[] = [];
-          for (let j = 0; j < resolvedList.length; j += 2) {
-            const left = resolvedList[j];
-            const right = resolvedList[j + 1];
+          const hasCaptions = resolvedList.some((r) => Boolean(r.caption?.trim()));
 
-            const makeImgCell = (
-              item?: (typeof resolvedList)[number]
-            ): TableCell => {
-              if (!item) {
-                return new TableCell({
-                  width: { size: 50, type: WidthType.PERCENTAGE },
-                  borders: invisibleBorders,
-                  children: [new Paragraph("")],
-                });
-              }
-              const size = fitDimensions(item.dims, 240, 200);
-              const children: Paragraph[] = [
-                new Paragraph({
-                  alignment: AlignmentType.CENTER,
-                  spacing: { before: 60, after: 40 },
-                  children: [
-                    new ImageRun({
-                      data: item.data,
-                      type: item.type,
-                      transformation: size,
-                    }),
-                  ],
+          if (!hasCaptions) {
+            // Render pairs in plain centered Paragraphs so Word shows zero table gridlines
+            for (let j = 0; j < resolvedList.length; j += 2) {
+              const left = resolvedList[j];
+              const right = resolvedList[j + 1];
+              const leftSize = fitDimensions(left.dims, right ? 235 : 420, 210);
+              const children: (ImageRun | TextRun)[] = [
+                new ImageRun({
+                  data: left.data,
+                  type: left.type,
+                  transformation: leftSize,
                 }),
               ];
-              if (item.caption) {
+              if (right) {
+                const rightSize = fitDimensions(right.dims, 235, 210);
                 children.push(
-                  new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    spacing: { after: 60 },
-                    children: [
-                      new TextRun({
-                        text: item.caption,
-                        italics: true,
-                        size: 17,
-                        color: "64748B",
-                        font: "Calibri",
-                      }),
-                    ],
+                  new TextRun({ text: "    " }),
+                  new ImageRun({
+                    data: right.data,
+                    type: right.type,
+                    transformation: rightSize,
                   })
                 );
               }
-              return new TableCell({
-                width: { size: 50, type: WidthType.PERCENTAGE },
-                borders: invisibleBorders,
-                margins: { top: 60, bottom: 60, left: 80, right: 80 },
-                verticalAlign: VerticalAlign.CENTER,
-                children,
-              });
-            };
+              detailChildren.push(
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 100, after: 120 },
+                  children,
+                })
+              );
+            }
+          } else {
+            const gridRows: TableRow[] = [];
+            for (let j = 0; j < resolvedList.length; j += 2) {
+              const left = resolvedList[j];
+              const right = resolvedList[j + 1];
 
-            gridRows.push(
-              new TableRow({
-                cantSplit: true,
-                children: [makeImgCell(left), makeImgCell(right)],
+              const makeImgCell = (
+                item?: (typeof resolvedList)[number]
+              ): TableCell => {
+                if (!item) {
+                  return new TableCell({
+                    width: { size: 50, type: WidthType.PERCENTAGE },
+                    borders: invisibleCellBorders,
+                    children: [new Paragraph("")],
+                  });
+                }
+                const size = fitDimensions(item.dims, 240, 200);
+                const children: Paragraph[] = [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 60, after: 40 },
+                    children: [
+                      new ImageRun({
+                        data: item.data,
+                        type: item.type,
+                        transformation: size,
+                      }),
+                    ],
+                  }),
+                ];
+                if (item.caption) {
+                  children.push(
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      spacing: { after: 60 },
+                      children: [
+                        new TextRun({
+                          text: item.caption,
+                          italics: true,
+                          size: 17,
+                          color: "64748B",
+                          font: "Calibri",
+                        }),
+                      ],
+                    })
+                  );
+                }
+                return new TableCell({
+                  width: { size: 50, type: WidthType.PERCENTAGE },
+                  borders: invisibleCellBorders,
+                  margins: { top: 60, bottom: 60, left: 80, right: 80 },
+                  verticalAlign: VerticalAlign.CENTER,
+                  children,
+                });
+              };
+
+              gridRows.push(
+                new TableRow({
+                  cantSplit: true,
+                  children: [makeImgCell(left), makeImgCell(right)],
+                })
+              );
+            }
+
+            detailChildren.push(
+              new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                borders: invisibleTableBorders,
+                rows: gridRows,
               })
             );
           }
-
-          detailChildren.push(
-            new Table({
-              width: { size: 100, type: WidthType.PERCENTAGE },
-              borders: invisibleBorders,
-              rows: gridRows,
-            })
-          );
         }
       }
     }

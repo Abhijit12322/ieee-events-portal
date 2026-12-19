@@ -125,7 +125,15 @@
     break-after: auto;
   }
   .print-cover {
-    min-height: 250mm !important;
+    height: 260mm !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .print-heading-keep {
+    page-break-after: avoid;
+    break-after: avoid;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
   .print-avoid-break {
     page-break-inside: avoid;

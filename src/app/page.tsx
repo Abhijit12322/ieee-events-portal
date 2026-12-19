@@ -306,7 +306,7 @@ export default function HomePage() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 lg:px-8 py-6 space-y-6 print:max-w-none print:p-0 print:space-y-0">
         {dbError && (
           <div className="no-print rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 flex items-start gap-3">
             <Database className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
