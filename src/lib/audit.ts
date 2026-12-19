@@ -43,8 +43,16 @@ export function computeEventDiff(
 }
 
 export async function recordAuditLog(params: {
-  action: "CREATE" | "UPDATE" | "DELETE" | "EXPORT_DOCX" | "EXPORT_GDOCS" | "SEED";
-  entityType?: "EVENT" | "SYSTEM";
+  action:
+    | "CREATE"
+    | "UPDATE"
+    | "DELETE"
+    | "EXPORT_DOCX"
+    | "EXPORT_GDOCS"
+    | "SEED"
+    | "RESET_PASSWORD"
+    | "UPDATE_USER";
+  entityType?: "EVENT" | "SYSTEM" | "USER";
   entityId?: string | null;
   entityTitle?: string | null;
   user: SessionUser;

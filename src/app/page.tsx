@@ -19,6 +19,7 @@ import {
   MapPin,
   Database,
   ExternalLink,
+  Users,
 } from "lucide-react";
 import { EventRecord, AuditLogRecord } from "@/lib/types";
 import { SessionUser } from "@/lib/auth";
@@ -26,6 +27,7 @@ import AuthModal from "@/components/AuthModal";
 import EventModal from "@/components/EventModal";
 import ReportPreview from "@/components/ReportPreview";
 import AuditLogView from "@/components/AuditLogView";
+import UsersModal from "@/components/UsersModal";
 
 type TabType = "events" | "preview" | "audit";
 
@@ -42,6 +44,8 @@ export default function HomePage() {
   const [selectedMode, setSelectedMode] = useState("all");
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [usersModalOpen, setUsersModalOpen] = useState(false);
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventRecord | null>(null);
   const [gdocsModalOpen, setGdocsModalOpen] = useState(false);
@@ -84,6 +88,15 @@ export default function HomePage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("resetToken");
+    if (token) {
+      setResetToken(token);
+      setAuthModalOpen(true);
+    }
+  }, []);
 
   const years = useMemo(() => {
     const set = new Set(events.map((e) => e.year));
@@ -238,6 +251,16 @@ export default function HomePage() {
 
               {user ? (
                 <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
+                  {user.role === "ADMIN" && (
+                    <button
+                      onClick={() => setUsersModalOpen(true)}
+                      title="Team & Password Reset"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      <Users className="w-4 h-4 text-ieee-navy" />
+                      <span className="hidden xl:inline">Team</span>
+                    </button>
+                  )}
                   <div className="hidden sm:block text-right">
                     <div className="text-xs font-semibold text-slate-800">
                       {user.name}
@@ -566,12 +589,26 @@ export default function HomePage() {
       {/* Modals */}
       <AuthModal
         open={authModalOpen}
+        initialResetToken={resetToken}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={(u) => {
           setUser(u);
           loadData();
         }}
+        onResetTokenConsumed={() => {
+          setResetToken(null);
+          window.history.replaceState({}, "", window.location.pathname);
+        }}
       />
+
+      {user?.role === "ADMIN" && (
+        <UsersModal
+          open={usersModalOpen}
+          currentUserId={user.id}
+          onClose={() => setUsersModalOpen(false)}
+          onUpdated={loadData}
+        />
+      )}
 
       <EventModal
         open={eventModalOpen}

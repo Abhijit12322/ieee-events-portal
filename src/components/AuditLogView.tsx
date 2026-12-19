@@ -9,6 +9,8 @@ import {
   Trash2,
   FileDown,
   Database,
+  KeyRound,
+  Users,
 } from "lucide-react";
 import { AuditLogRecord } from "@/lib/types";
 
@@ -50,6 +52,16 @@ const ACTION_BADGES: Record<
     label: "Imported Seed",
     color: "bg-slate-100 text-slate-700 border-slate-200",
     icon: <Database className="w-3.5 h-3.5" />,
+  },
+  RESET_PASSWORD: {
+    label: "Password Reset",
+    color: "bg-purple-50 text-purple-700 border-purple-200",
+    icon: <KeyRound className="w-3.5 h-3.5" />,
+  },
+  UPDATE_USER: {
+    label: "User Role",
+    color: "bg-teal-50 text-teal-700 border-teal-200",
+    icon: <Users className="w-3.5 h-3.5" />,
   },
 };
 

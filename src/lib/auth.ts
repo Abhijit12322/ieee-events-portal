@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, jwtVerify, decodeJwt } from "jose";
 import { cookies } from "next/headers";
 
 export interface SessionUser {
@@ -78,4 +78,61 @@ export function getClearSessionCookieConfig() {
     path: "/",
     maxAge: 0,
   };
+}
+
+function getResetSecret(passwordHash: string): Uint8Array {
+  const base =
+    process.env.JWT_SECRET ||
+    "dev-only-ieee-dibrugarh-events-secret-change-in-prod";
+  return new TextEncoder().encode(`${base}:reset:${passwordHash.slice(-16)}`);
+}
+
+export async function signPasswordResetToken(user: {
+  id: string;
+  email: string;
+  passwordHash: string;
+}): Promise<string> {
+  return new SignJWT({
+    sub: user.id,
+    email: user.email,
+    purpose: "password_reset",
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("20m")
+    .sign(getResetSecret(user.passwordHash));
+}
+
+export function extractUserIdFromResetToken(token: string): string | null {
+  try {
+    const payload = decodeJwt(token);
+    if (payload.purpose !== "password_reset" || !payload.sub) {
+      return null;
+    }
+    return String(payload.sub);
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyPasswordResetToken(
+  token: string,
+  passwordHash: string
+): Promise<{ userId: string; email: string } | null> {
+  try {
+    const { payload } = await jwtVerify(token, getResetSecret(passwordHash));
+    if (
+      payload.purpose !== "password_reset" ||
+      !payload.sub ||
+      !payload.email
+    ) {
+      return null;
+    }
+    return {
+      userId: String(payload.sub),
+      email: String(payload.email),
+    };
+  } catch {
+    return null;
+  }
 }
