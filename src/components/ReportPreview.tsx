@@ -35,7 +35,7 @@ export default function ReportPreview({
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div>
           <h3 className="font-semibold text-slate-900">
-            Live Document Preview (Google Docs / Word Format)
+            Live Document Preview (Word / PDF / Google Docs Format)
           </h3>
           <p className="text-xs text-slate-500">
             Mirrors the official IEEE Dibrugarh University Events Report layout
@@ -60,9 +60,9 @@ export default function ReportPreview({
       </div>
 
       {/* Document Pages */}
-      <div className="mx-auto max-w-4xl space-y-8">
+      <div className="mx-auto max-w-4xl space-y-8 print:max-w-none print:space-y-0">
         {/* Cover Page */}
-        <div className="print-page-break rounded-xl border border-slate-300 bg-white p-10 sm:p-14 shadow-sm min-h-[540px] flex flex-col justify-between">
+        <div className="print-page-break print-cover rounded-xl border border-slate-300 bg-white p-10 sm:p-14 shadow-sm min-h-[680px] flex flex-col justify-between print:rounded-none print:border-2 print:border-slate-700 print:shadow-none print:p-12">
           <div className="flex items-center justify-center border-b border-slate-200 pb-6">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -82,13 +82,12 @@ export default function ReportPreview({
           </div>
 
           <div className="text-center text-xs text-slate-400">
-            Generated from IEEE Dibrugarh University Event Management System •{" "}
-            {sorted.length} Events
+            Total Recorded Events: {sorted.length}
           </div>
         </div>
 
         {/* Summary Table Page */}
-        <div className="print-page-break rounded-xl border border-slate-300 bg-white p-6 sm:p-10 shadow-sm overflow-x-auto">
+        <div className="print-page-break print-sheet rounded-xl border border-slate-300 bg-white p-6 sm:p-10 shadow-sm overflow-x-auto print:overflow-visible print:rounded-none print:border-0 print:shadow-none print:p-2">
           <h2 className="text-lg font-bold text-ieee-dark mb-4">
             Events Summary Table
           </h2>
@@ -128,10 +127,10 @@ export default function ReportPreview({
                     {ev.dateText}
                   </td>
                   <td className="border border-slate-800 px-2 py-2 text-center">
-                    {ev.duration || ""}
+                    {ev.duration || "-"}
                   </td>
                   <td className="border border-slate-800 px-2 py-2 text-center">
-                    {ev.location || ""}
+                    {ev.location || "-"}
                   </td>
                   <td className="border border-slate-800 px-2 py-2 text-center">
                     {ev.mode}
@@ -148,7 +147,7 @@ export default function ReportPreview({
           return (
             <div
               key={year}
-              className="print-page-break rounded-xl border border-slate-300 bg-white p-8 sm:p-12 shadow-sm space-y-8"
+              className="print-page-break print-sheet rounded-xl border border-slate-300 bg-white p-8 sm:p-12 shadow-sm space-y-8 print:rounded-none print:border-0 print:shadow-none print:p-2"
             >
               <h2 className="text-center text-2xl font-extrabold underline underline-offset-4 tracking-wide text-slate-900">
                 IEEE DIBRUGARH UNIVERSITY EVENTS {year}
@@ -158,7 +157,7 @@ export default function ReportPreview({
                 {yearEvents.map((ev, idx) => (
                   <div
                     key={ev.id}
-                    className="space-y-3 pb-6 border-b border-slate-100 last:border-b-0"
+                    className="print-avoid-break space-y-2.5 pb-6 border-b border-slate-200 last:border-b-0"
                   >
                     <h3 className="text-lg font-bold text-slate-900">
                       <span>{idx + 1}. </span>
@@ -167,13 +166,20 @@ export default function ReportPreview({
                       </span>
                     </h3>
 
-                    <div className="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
-                      <span>Date: {ev.dateText}</span>
-                      {ev.duration && <span>Duration: {ev.duration}</span>}
-                      {ev.location && <span>Location: {ev.location}</span>}
-                      <span>Mode: {ev.mode}</span>
-                      <span>Organizer: {ev.organizer}</span>
+                    <div className="text-xs italic text-slate-500 flex flex-wrap gap-x-3 gap-y-1">
+                      <span>{ev.dateText}</span>
+                      {ev.duration && <span>• {ev.duration}</span>}
+                      {ev.location && <span>• {ev.location}</span>}
+                      <span>• {ev.mode}</span>
+                      <span>• {ev.organizer}</span>
                     </div>
+
+                    {ev.speakers && (
+                      <p className="text-sm text-slate-800">
+                        <strong className="font-semibold">Speakers:</strong>{" "}
+                        {ev.speakers}
+                      </p>
+                    )}
 
                     {ev.descriptionHtml && (
                       <div
@@ -183,17 +189,23 @@ export default function ReportPreview({
                     )}
 
                     {Array.isArray(ev.images) && ev.images.length > 0 && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                      <div
+                        className={`grid gap-4 pt-2 ${
+                          ev.images.length === 1
+                            ? "grid-cols-1 max-w-lg mx-auto"
+                            : "grid-cols-2"
+                        }`}
+                      >
                         {ev.images.map((img, i) => (
                           <figure
                             key={img.id || i}
-                            className="rounded-lg border border-slate-200 overflow-hidden bg-slate-50"
+                            className="print-avoid-break rounded-lg border border-slate-200 overflow-hidden bg-white"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={img.url}
                               alt={img.caption || ev.title}
-                              className="w-full max-h-64 object-contain bg-white"
+                              className="w-full max-h-64 object-contain mx-auto bg-white"
                             />
                             {img.caption && (
                               <figcaption className="px-3 py-1.5 text-center text-xs text-slate-500 italic">

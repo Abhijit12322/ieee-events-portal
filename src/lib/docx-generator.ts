@@ -1,3 +1,5 @@
+import fs from "fs/promises";
+import path from "path";
 import {
   AlignmentType,
   BorderStyle,
@@ -13,10 +15,9 @@ import {
   TableRow,
   TextRun,
   UnderlineType,
+  VerticalAlign,
   WidthType,
 } from "docx";
-import fs from "fs/promises";
-import path from "path";
 import * as cheerio from "cheerio";
 import type { AnyNode } from "domhandler";
 import { EventImage } from "./types";
@@ -41,6 +42,7 @@ interface TextStyleState {
   italics?: boolean;
   underline?: boolean;
   strike?: boolean;
+  highlight?: boolean;
   color?: string;
 }
 
@@ -59,6 +61,7 @@ function extractTextRuns(
         italics: style.italics,
         underline: style.underline ? { type: UnderlineType.SINGLE } : undefined,
         strike: style.strike,
+        highlight: style.highlight ? "yellow" : undefined,
         color: style.color,
         font: "Calibri",
         size: 22, // 11pt
@@ -79,6 +82,11 @@ function extractTextRuns(
   if (tag === "em" || tag === "i") nextStyle.italics = true;
   if (tag === "u") nextStyle.underline = true;
   if (tag === "s" || tag === "del") nextStyle.strike = true;
+  if (tag === "mark") nextStyle.highlight = true;
+  if (tag === "a") {
+    nextStyle.color = "00629B";
+    nextStyle.underline = true;
+  }
 
   const styleAttr = el.attr("style") || "";
   const colorMatch = styleAttr.match(/color:\s*#([0-9a-fA-F]{6})/);
@@ -115,15 +123,17 @@ function htmlToDocxParagraphs(html: string): Paragraph[] {
 
       if (tag === "p" || tag === "div") {
         const runs = extractTextRuns($, el);
-        paragraphs.push(
-          new Paragraph({
-            alignment,
-            spacing: { after: 120 },
-            children: runs.length ? runs : [new TextRun("")],
-          })
-        );
+        if (runs.length > 0) {
+          paragraphs.push(
+            new Paragraph({
+              alignment,
+              spacing: { after: 100, line: 276 },
+              children: runs,
+            })
+          );
+        }
       } else if (tag === "h1" || tag === "h2" || tag === "h3") {
-        const runs = extractTextRuns($, el, { bold: true });
+        const runs = extractTextRuns($, el, { bold: true, color: "0F172A" });
         paragraphs.push(
           new Paragraph({
             alignment,
@@ -133,20 +143,41 @@ function htmlToDocxParagraphs(html: string): Paragraph[] {
                 : tag === "h2"
                 ? HeadingLevel.HEADING_3
                 : HeadingLevel.HEADING_4,
-            spacing: { before: 140, after: 100 },
+            spacing: { before: 120, after: 80 },
             children: runs,
           })
         );
       } else if (tag === "ul") {
+        const isTaskList = $el.attr("data-type") === "taskList";
         $el.find("li").each((__, li) => {
+          const $li = $(li);
+          const checked = $li.attr("data-checked") === "true";
           const runs = extractTextRuns($, li);
-          paragraphs.push(
-            new Paragraph({
-              bullet: { level: 0 },
-              spacing: { after: 80 },
-              children: runs,
-            })
-          );
+          if (isTaskList) {
+            paragraphs.push(
+              new Paragraph({
+                indent: { left: 360 },
+                spacing: { after: 60, line: 260 },
+                children: [
+                  new TextRun({
+                    text: checked ? "☑ " : "☐ ",
+                    font: "Calibri",
+                    size: 22,
+                    color: "00629B",
+                  }),
+                  ...runs,
+                ],
+              })
+            );
+          } else {
+            paragraphs.push(
+              new Paragraph({
+                bullet: { level: 0 },
+                spacing: { after: 60, line: 260 },
+                children: runs,
+              })
+            );
+          }
         });
       } else if (tag === "ol") {
         $el.find("li").each((__, li) => {
@@ -154,7 +185,7 @@ function htmlToDocxParagraphs(html: string): Paragraph[] {
           paragraphs.push(
             new Paragraph({
               numbering: { reference: "ieee-ordered-list", level: 0 },
-              spacing: { after: 80 },
+              spacing: { after: 60, line: 260 },
               children: runs,
             })
           );
@@ -163,9 +194,21 @@ function htmlToDocxParagraphs(html: string): Paragraph[] {
         const runs = extractTextRuns($, el, { italics: true, color: "475569" });
         paragraphs.push(
           new Paragraph({
-            indent: { left: 480 },
-            spacing: { before: 80, after: 120 },
+            indent: { left: 420 },
+            border: {
+              left: { style: BorderStyle.SINGLE, size: 12, color: "00629B" },
+            },
+            spacing: { before: 80, after: 100, line: 260 },
             children: runs,
+          })
+        );
+      } else if (tag === "hr") {
+        paragraphs.push(
+          new Paragraph({
+            border: {
+              bottom: { style: BorderStyle.SINGLE, size: 6, color: "CBD5E1" },
+            },
+            spacing: { before: 80, after: 120 },
           })
         );
       } else {
@@ -173,7 +216,7 @@ function htmlToDocxParagraphs(html: string): Paragraph[] {
         if (runs.length) {
           paragraphs.push(
             new Paragraph({
-              spacing: { after: 100 },
+              spacing: { after: 80, line: 260 },
               children: runs,
             })
           );
@@ -184,18 +227,96 @@ function htmlToDocxParagraphs(html: string): Paragraph[] {
   return paragraphs;
 }
 
+function readImageDimensions(
+  buf: Buffer,
+  type: "png" | "jpg" | "gif"
+): { width: number; height: number } | null {
+  try {
+    if (type === "png" && buf.length >= 24 && buf.readUInt32BE(0) === 0x89504e47) {
+      return {
+        width: buf.readUInt32BE(16),
+        height: buf.readUInt32BE(20),
+      };
+    }
+
+    if (type === "gif" && buf.length >= 10) {
+      return {
+        width: buf.readUInt16LE(6),
+        height: buf.readUInt16LE(8),
+      };
+    }
+
+    if (type === "jpg" && buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let offset = 2;
+      while (offset + 4 < buf.length) {
+        if (buf[offset] !== 0xff) {
+          offset++;
+          continue;
+        }
+        const marker = buf[offset + 1];
+        if (marker === 0xd8 || marker === 0xd9 || marker === 0x01) {
+          offset += 2;
+          continue;
+        }
+        const len = buf.readUInt16BE(offset + 2);
+        if (
+          marker >= 0xc0 &&
+          marker <= 0xcf &&
+          marker !== 0xc4 &&
+          marker !== 0xc8 &&
+          marker !== 0xcc &&
+          offset + 9 < buf.length
+        ) {
+          return {
+            height: buf.readUInt16BE(offset + 5),
+            width: buf.readUInt16BE(offset + 7),
+          };
+        }
+        if (len < 2) break;
+        offset += 2 + len;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function fitDimensions(
+  dims: { width: number; height: number } | null,
+  maxWidth: number,
+  maxHeight: number
+): { width: number; height: number } {
+  if (!dims || dims.width <= 0 || dims.height <= 0) {
+    return { width: maxWidth, height: Math.round(maxWidth * 0.65) };
+  }
+  const scale = Math.min(maxWidth / dims.width, maxHeight / dims.height);
+  return {
+    width: Math.max(40, Math.round(dims.width * scale)),
+    height: Math.max(40, Math.round(dims.height * scale)),
+  };
+}
+
 async function resolveImageBuffer(
   url: string
-): Promise<{ data: Buffer; type: "png" | "jpg" | "gif" } | null> {
+): Promise<{
+  data: Buffer;
+  type: "png" | "jpg" | "gif";
+  dims: { width: number; height: number } | null;
+} | null> {
   try {
     if (url.startsWith("data:image/")) {
-      const match = url.match(/^data:image\/(png|jpeg|jpg|gif|webp);base64,(.+)$/i);
+      const match = url.match(
+        /^data:image\/(png|jpeg|jpg|gif|webp);base64,(.+)$/i
+      );
       if (!match) return null;
       const ext = match[1].toLowerCase();
       const type = ext === "png" ? "png" : ext === "gif" ? "gif" : "jpg";
+      const data = Buffer.from(match[2], "base64");
       return {
-        data: Buffer.from(match[2], "base64"),
+        data,
         type,
+        dims: readImageDimensions(data, type),
       };
     }
 
@@ -209,7 +330,12 @@ async function resolveImageBuffer(
         : ct.includes("gif")
         ? "gif"
         : "jpg";
-      return { data: Buffer.from(arr), type };
+      const data = Buffer.from(arr);
+      return {
+        data,
+        type,
+        dims: readImageDimensions(data, type),
+      };
     }
 
     return null;
@@ -229,7 +355,8 @@ export async function generateIeeeEventsDocx(
   const years = Array.from(new Set(sorted.map((e) => e.year))).sort();
   const minYear = years[0] ?? new Date().getFullYear();
   const maxYear = years[years.length - 1] ?? minYear;
-  const yearRange = minYear === maxYear ? `${minYear}` : `${minYear}-${maxYear}`;
+  const yearRange =
+    minYear === maxYear ? `${minYear}` : `${minYear}-${maxYear}`;
 
   const docTitle = options?.title || "IEEE Events Lists";
   const docSubtitle = options?.subtitle || `From ${yearRange}`;
@@ -251,7 +378,10 @@ export async function generateIeeeEventsDocx(
   const coverChildren: Paragraph[] = [
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 120 },
+      spacing: { before: 200, after: 400 },
+      border: {
+        bottom: { style: BorderStyle.SINGLE, size: 6, color: "CBD5E1" },
+      },
       children: sbLogoBuffer
         ? [
             new ImageRun({
@@ -274,13 +404,13 @@ export async function generateIeeeEventsDocx(
           ],
     }),
     new Paragraph({
-      spacing: { before: 2400, after: 240 },
+      spacing: { before: 3200, after: 200 },
       alignment: AlignmentType.CENTER,
       children: [
         new TextRun({
           text: docTitle,
           bold: true,
-          size: 72, // 36pt
+          size: 76, // 38pt
           color: "0F172A",
           font: "Calibri",
         }),
@@ -288,11 +418,11 @@ export async function generateIeeeEventsDocx(
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 600 },
+      spacing: { after: 400 },
       children: [
         new TextRun({
           text: docSubtitle,
-          size: 36, // 18pt
+          size: 38, // 19pt
           color: "334155",
           font: "Calibri",
         }),
@@ -300,10 +430,11 @@ export async function generateIeeeEventsDocx(
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
+      spacing: { before: 3200 },
       children: [
         new TextRun({
           text: `Total Recorded Events: ${sorted.length}`,
-          size: 22,
+          size: 20,
           color: "64748B",
           font: "Calibri",
         }),
@@ -316,7 +447,7 @@ export async function generateIeeeEventsDocx(
   const tableBorder = {
     style: BorderStyle.SINGLE,
     size: 6,
-    color: "0F172A",
+    color: "1E293B",
   };
   const cellBorders = {
     top: tableBorder,
@@ -324,21 +455,28 @@ export async function generateIeeeEventsDocx(
     left: tableBorder,
     right: tableBorder,
   };
+  const cellMargins = {
+    top: 90,
+    bottom: 90,
+    left: 110,
+    right: 110,
+  };
 
   const headerCell = (text: string, widthPct: number) =>
     new TableCell({
       width: { size: widthPct, type: WidthType.PERCENTAGE },
       shading: { fill: "E6F3FA" },
       borders: cellBorders,
+      margins: cellMargins,
+      verticalAlign: VerticalAlign.CENTER,
       children: [
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { before: 80, after: 80 },
           children: [
             new TextRun({
               text,
               bold: true,
-              size: 22,
+              size: 21,
               color: "003B5C",
               font: "Calibri",
             }),
@@ -355,14 +493,16 @@ export async function generateIeeeEventsDocx(
     new TableCell({
       width: { size: widthPct, type: WidthType.PERCENTAGE },
       borders: cellBorders,
+      margins: cellMargins,
+      verticalAlign: VerticalAlign.CENTER,
       children: [
         new Paragraph({
           alignment: align,
-          spacing: { before: 60, after: 60 },
           children: [
             new TextRun({
               text: text || "-",
-              size: 20,
+              size: 19,
+              color: "0F172A",
               font: "Calibri",
             }),
           ],
@@ -375,24 +515,26 @@ export async function generateIeeeEventsDocx(
     rows: [
       new TableRow({
         tableHeader: true,
+        cantSplit: true,
         children: [
           headerCell("SL", 7),
           headerCell("IEEE Event list", 33),
-          headerCell("Date", 16),
+          headerCell("Date", 15),
           headerCell("Duration", 16),
-          headerCell("Location", 18),
+          headerCell("Location", 19),
           headerCell("Mode", 10),
         ],
       }),
       ...sorted.map(
         (ev, idx) =>
           new TableRow({
+            cantSplit: true,
             children: [
               bodyCell(`${ev.slNo || idx + 1}.`, 7),
               bodyCell(ev.title, 33, AlignmentType.LEFT),
-              bodyCell(ev.dateText, 16),
-              bodyCell(ev.duration || "", 16),
-              bodyCell(ev.location || "", 18),
+              bodyCell(ev.dateText, 15),
+              bodyCell(ev.duration || "-", 16),
+              bodyCell(ev.location || "-", 19),
               bodyCell(ev.mode, 10),
             ],
           })
@@ -402,16 +544,37 @@ export async function generateIeeeEventsDocx(
 
   // 3. Year-wise Event Details
   const detailChildren: (Paragraph | Table)[] = [
+    new Paragraph({
+      spacing: { after: 180 },
+      children: [
+        new TextRun({
+          text: "Events Summary Table",
+          bold: true,
+          size: 28,
+          color: "003B5C",
+          font: "Calibri",
+        }),
+      ],
+    }),
     summaryTable,
     new Paragraph({ children: [new PageBreak()] }),
   ];
+
+  const noBorder = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+  const invisibleBorders = {
+    top: noBorder,
+    bottom: noBorder,
+    left: noBorder,
+    right: noBorder,
+  };
 
   for (const year of years) {
     const yearEvents = sorted.filter((e) => e.year === year);
     detailChildren.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { before: 200, after: 320 },
+        spacing: { before: 120, after: 320 },
+        keepNext: true,
         children: [
           new TextRun({
             text: `IEEE DIBRUGARH UNIVERSITY EVENTS ${year}`,
@@ -429,12 +592,14 @@ export async function generateIeeeEventsDocx(
       const ev = yearEvents[i];
       detailChildren.push(
         new Paragraph({
-          spacing: { before: 220, after: 100 },
+          spacing: { before: 260, after: 80 },
+          keepNext: true,
           children: [
             new TextRun({
               text: `${i + 1}. `,
               bold: true,
               size: 26,
+              color: "0F172A",
               font: "Calibri",
             }),
             new TextRun({
@@ -442,27 +607,29 @@ export async function generateIeeeEventsDocx(
               bold: true,
               underline: { type: UnderlineType.SINGLE },
               size: 26,
+              color: "0F172A",
               font: "Calibri",
             }),
           ],
         })
       );
 
-      // Meta summary line if description doesn't already cover it
+      // Clean compact metadata line
       const metaParts = [
-        `Date: ${ev.dateText}`,
-        ev.duration ? `Duration: ${ev.duration}` : null,
-        ev.location ? `Location: ${ev.location}` : null,
-        `Mode: ${ev.mode}`,
-        `Organizer: ${ev.organizer}`,
+        ev.dateText,
+        ev.duration || null,
+        ev.location || null,
+        ev.mode,
+        ev.organizer,
       ].filter(Boolean);
 
       detailChildren.push(
         new Paragraph({
           spacing: { after: 100 },
+          keepNext: true,
           children: [
             new TextRun({
-              text: metaParts.join("  |  "),
+              text: metaParts.join("  •  "),
               size: 18,
               color: "475569",
               italics: true,
@@ -472,49 +639,153 @@ export async function generateIeeeEventsDocx(
         })
       );
 
+      if (ev.speakers) {
+        detailChildren.push(
+          new Paragraph({
+            spacing: { after: 80 },
+            children: [
+              new TextRun({
+                text: "Speakers: ",
+                bold: true,
+                size: 21,
+                color: "0F172A",
+                font: "Calibri",
+              }),
+              new TextRun({
+                text: ev.speakers,
+                size: 21,
+                color: "1E293B",
+                font: "Calibri",
+              }),
+            ],
+          })
+        );
+      }
+
       // Rich-text description paragraphs
       const richParagraphs = htmlToDocxParagraphs(ev.descriptionHtml);
       detailChildren.push(...richParagraphs);
 
-      // Embedded images
+      // Embedded images (2-column grid with true aspect ratio when 2+, centered when 1)
       if (Array.isArray(ev.images) && ev.images.length > 0) {
+        const resolvedList: Array<{
+          data: Buffer;
+          type: "png" | "jpg" | "gif";
+          dims: { width: number; height: number } | null;
+          caption?: string;
+        }> = [];
+
         for (const img of ev.images) {
           const resolved = await resolveImageBuffer(img.url);
           if (resolved) {
+            resolvedList.push({ ...resolved, caption: img.caption });
+          }
+        }
+
+        if (resolvedList.length === 1) {
+          const item = resolvedList[0];
+          const size = fitDimensions(item.dims, 440, 300);
+          detailChildren.push(
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 120, after: item.caption ? 40 : 140 },
+              children: [
+                new ImageRun({
+                  data: item.data,
+                  type: item.type,
+                  transformation: size,
+                }),
+              ],
+            })
+          );
+          if (item.caption) {
             detailChildren.push(
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 120, after: 80 },
+                spacing: { after: 140 },
                 children: [
-                  new ImageRun({
-                    data: resolved.data,
-                    type: resolved.type,
-                    transformation: {
-                      width: 420,
-                      height: 280,
-                    },
+                  new TextRun({
+                    text: item.caption,
+                    italics: true,
+                    size: 18,
+                    color: "64748B",
+                    font: "Calibri",
                   }),
                 ],
               })
             );
-            if (img.caption) {
-              detailChildren.push(
+          }
+        } else if (resolvedList.length > 1) {
+          const gridRows: TableRow[] = [];
+          for (let j = 0; j < resolvedList.length; j += 2) {
+            const left = resolvedList[j];
+            const right = resolvedList[j + 1];
+
+            const makeImgCell = (
+              item?: (typeof resolvedList)[number]
+            ): TableCell => {
+              if (!item) {
+                return new TableCell({
+                  width: { size: 50, type: WidthType.PERCENTAGE },
+                  borders: invisibleBorders,
+                  children: [new Paragraph("")],
+                });
+              }
+              const size = fitDimensions(item.dims, 240, 200);
+              const children: Paragraph[] = [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
-                  spacing: { after: 120 },
+                  spacing: { before: 60, after: 40 },
                   children: [
-                    new TextRun({
-                      text: img.caption,
-                      italics: true,
-                      size: 18,
-                      color: "64748B",
-                      font: "Calibri",
+                    new ImageRun({
+                      data: item.data,
+                      type: item.type,
+                      transformation: size,
                     }),
                   ],
-                })
-              );
-            }
+                }),
+              ];
+              if (item.caption) {
+                children.push(
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 60 },
+                    children: [
+                      new TextRun({
+                        text: item.caption,
+                        italics: true,
+                        size: 17,
+                        color: "64748B",
+                        font: "Calibri",
+                      }),
+                    ],
+                  })
+                );
+              }
+              return new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                borders: invisibleBorders,
+                margins: { top: 60, bottom: 60, left: 80, right: 80 },
+                verticalAlign: VerticalAlign.CENTER,
+                children,
+              });
+            };
+
+            gridRows.push(
+              new TableRow({
+                cantSplit: true,
+                children: [makeImgCell(left), makeImgCell(right)],
+              })
+            );
           }
+
+          detailChildren.push(
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              borders: invisibleBorders,
+              rows: gridRows,
+            })
+          );
         }
       }
     }
@@ -523,6 +794,13 @@ export async function generateIeeeEventsDocx(
       detailChildren.push(new Paragraph({ children: [new PageBreak()] }));
     }
   }
+
+  const pageBorder = {
+    style: BorderStyle.SINGLE,
+    size: 8,
+    color: "334155",
+    space: 24,
+  };
 
   const doc = new Document({
     numbering: {
@@ -545,10 +823,16 @@ export async function generateIeeeEventsDocx(
         properties: {
           page: {
             margin: {
-              top: 1000,
-              right: 1000,
-              bottom: 1000,
-              left: 1000,
+              top: 900,
+              right: 900,
+              bottom: 900,
+              left: 900,
+            },
+            borders: {
+              pageBorderTop: pageBorder,
+              pageBorderRight: pageBorder,
+              pageBorderBottom: pageBorder,
+              pageBorderLeft: pageBorder,
             },
           },
         },
