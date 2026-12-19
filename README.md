@@ -15,7 +15,7 @@ A full-stack **Next.js 15 (App Router) + TypeScript + Tailwind CSS + Prisma + Ne
   - **CSV Export**: Downloads the Summary Table with metadata for Google Sheets or Excel.
 - **Authentication, Forgot Password & Audit Log**:
   - Role-based accounts (`ADMIN`, `EDITOR`, `VIEWER`) using `bcryptjs` password hashing and HS256 JWT HTTP-only cookies (`jose`). First registered user becomes `ADMIN`.
-  - **Forgot Password**: Self-service email reset via Resend (`RESEND_API_KEY`) and/or **Admin Team & Password Reset** panel to generate 20-minute single-use reset links or set passwords directly.
+  - **Forgot Password**: Self-service email reset via **Gmail + Google App Password** (`SMTP_USER` & `SMTP_PASS`) or Resend, plus an **Admin Team & Password Reset** panel to generate 20-minute single-use reset links or set passwords directly.
   - **Database Audit Trail (`AuditLog`)**: Records every `CREATE`, `UPDATE`, `DELETE`, `EXPORT_DOCX`, `EXPORT_GDOCS`, `RESET_PASSWORD`, and `UPDATE_USER` action with user identity, timestamp, and field-level diffs.
 
 ---
@@ -31,8 +31,10 @@ Configure these in `.env` (for local dev) and **Vercel → Project → Settings 
 | `CLOUDINARY_CLOUD_NAME` | **Recommended** | Cloudinary Product Environment cloud name (25 GB free tier). *(Also accepts `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`.)* |
 | `CLOUDINARY_API_KEY` | **Recommended** | **15-digit numeric** REST API Key from Cloudinary Console → Settings → API Keys *(avoid Vercel Marketplace `mcp_client_...` keys)*. |
 | `CLOUDINARY_API_SECRET` | **Recommended** | API Secret matching the numeric API Key (used for SHA-1 signed uploads & deletes). *(Alternatively `CLOUDINARY_URL=cloudinary://key:secret@cloud_name`.)* |
-| `RESEND_API_KEY` | Optional | Enables automated **Forgot Password** reset emails via Resend API (`https://api.resend.com/emails`). Without it, Admins can still share reset links via the **Team** panel. |
-| `EMAIL_FROM` | Optional | Sender address for Resend emails (defaults to `IEEE Events Portal <onboarding@resend.dev>`). |
+| `SMTP_USER` | Optional | Your Gmail address (e.g. `mttsbcdibrugarh@gmail.com`) used to send **Forgot Password** reset emails via `nodemailer`. |
+| `SMTP_PASS` | Optional | 16-character **Google App Password** (from Google Account → Security → 2-Step Verification → App passwords). |
+| `EMAIL_FROM` | Optional | Custom sender display (defaults to `IEEE Dibrugarh University Portal <SMTP_USER>`). |
+| `RESEND_API_KEY` | Optional | Alternative email API key if using Resend instead of Gmail SMTP. |
 | `NEXT_PUBLIC_APP_URL` | Optional | Base app URL (e.g. `https://ieee-events-portal.vercel.app`) used when building password reset links. |
 | `GOOGLE_CLIENT_ID` | Optional | Google OAuth client ID for direct Google Drive/Docs API export (`/api/export/gdocs`). |
 | `GOOGLE_CLIENT_SECRET` | Optional | Google OAuth client secret for direct Google Drive/Docs API export. |
