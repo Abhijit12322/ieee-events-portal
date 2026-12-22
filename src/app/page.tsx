@@ -149,6 +149,8 @@ export default function HomePage() {
     return Math.max(...events.map((e) => e.slNo)) + 1;
   }, [events]);
 
+  const canEdit = user?.role === "ADMIN" || user?.role === "EDITOR";
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
@@ -159,6 +161,7 @@ export default function HomePage() {
       setAuthModalOpen(true);
       return;
     }
+    if (!canEdit) return;
     setEditingEvent(null);
     setEventModalOpen(true);
   };
@@ -168,6 +171,7 @@ export default function HomePage() {
       setAuthModalOpen(true);
       return;
     }
+    if (!canEdit) return;
     setEditingEvent(ev);
     setEventModalOpen(true);
   };
@@ -177,6 +181,7 @@ export default function HomePage() {
       setAuthModalOpen(true);
       return;
     }
+    if (!canEdit) return;
     if (!window.confirm(`Delete event "${ev.title}"? This will be logged.`)) {
       return;
     }
@@ -449,14 +454,27 @@ export default function HomePage() {
                 <FileDown className="w-4 h-4" />
                 .DOCX
               </button>
-              <button
-                onClick={handleCreateClick}
-                className="inline-flex items-center gap-2 rounded-lg bg-ieee-navy px-4 py-2 text-sm font-semibold text-white hover:bg-ieee-dark transition-colors shadow-sm"
-              >
-                <Plus className="w-4 h-4" />
-                Add Event
-              </button>
+              {canEdit && (
+                <button
+                  onClick={handleCreateClick}
+                  className="inline-flex items-center gap-2 rounded-lg bg-ieee-navy px-4 py-2 text-sm font-semibold text-white hover:bg-ieee-dark transition-colors shadow-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Event
+                </button>
+              )}
             </div>
+          </div>
+        )}
+
+        {user?.role === "VIEWER" && activeTab === "events" && (
+          <div className="no-print rounded-xl border border-slate-200 bg-slate-100/80 px-4 py-3 text-xs text-slate-700 flex items-center justify-between gap-2">
+            <span>
+              <strong>View-Only Access (VIEWER):</strong> You can browse all
+              events, preview reports, and export files. Only{" "}
+              <strong>ADMIN</strong> or <strong>EDITOR</strong> accounts can
+              add, edit, or delete records.
+            </span>
           </div>
         )}
 
@@ -481,7 +499,9 @@ export default function HomePage() {
                       <th className="px-4 py-3">Date &amp; Duration</th>
                       <th className="px-4 py-3">Location &amp; Mode</th>
                       <th className="px-4 py-3">Updated By</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                      {canEdit && (
+                        <th className="px-4 py-3 text-right">Actions</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -546,24 +566,26 @@ export default function HomePage() {
                             {new Date(ev.updatedAt).toLocaleDateString()}
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              onClick={() => handleEditClick(ev)}
-                              className="rounded-lg p-1.5 text-slate-600 hover:bg-ieee-ice hover:text-ieee-navy transition-colors"
-                              title="Edit event & formatting"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteClick(ev)}
-                              className="rounded-lg p-1.5 text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors"
-                              title="Delete event"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
+                        {canEdit && (
+                          <td className="px-4 py-3 align-top text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() => handleEditClick(ev)}
+                                className="rounded-lg p-1.5 text-slate-600 hover:bg-ieee-ice hover:text-ieee-navy transition-colors"
+                                title="Edit event & formatting"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteClick(ev)}
+                                className="rounded-lg p-1.5 text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors"
+                                title="Delete event"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

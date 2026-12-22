@@ -152,10 +152,16 @@ export default function AuthModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {mode === "login" || mode === "register" ? (
+          {mode === "login" ? (
             <p className="text-xs text-slate-600 bg-ieee-ice/60 border border-ieee-navy/15 rounded-lg p-3">
               Every event creation, edit, deletion, and export is automatically
               logged with your name and email in the database audit trail.
+            </p>
+          ) : mode === "register" ? (
+            <p className="text-xs text-slate-600 bg-ieee-ice/60 border border-ieee-navy/15 rounded-lg p-3">
+              New accounts start as <strong>VIEWER</strong> (read-only). An{" "}
+              <strong>Admin</strong> can promote your role to{" "}
+              <strong>EDITOR</strong> from the Team panel to allow editing.
             </p>
           ) : mode === "forgot" ? (
             <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">

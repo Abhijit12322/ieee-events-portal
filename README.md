@@ -14,7 +14,7 @@ A full-stack **Next.js 15 (App Router) + TypeScript + Tailwind CSS + Prisma + Ne
   - **Print / Save PDF**: Clean A4 `@media print` stylesheet with full-page cover framing, repeating table headers, and borderless photos.
   - **CSV Export**: Downloads the Summary Table with metadata for Google Sheets or Excel.
 - **Authentication, Forgot Password & Audit Log**:
-  - Role-based accounts (`ADMIN`, `EDITOR`, `VIEWER`) using `bcryptjs` password hashing and HS256 JWT HTTP-only cookies (`jose`). First registered user becomes `ADMIN`.
+  - Role-based accounts (`ADMIN`, `EDITOR`, `VIEWER`) using `bcryptjs` password hashing and HS256 JWT HTTP-only cookies (`jose`). The first registered user becomes `ADMIN`; all subsequent new accounts default to `VIEWER` (read-only) until an `ADMIN` promotes them to `EDITOR` or `ADMIN` in the Team panel.
   - **Forgot Password**: Self-service email reset via **Gmail + Google App Password** (`SMTP_USER` & `SMTP_PASS`) or Resend, plus an **Admin Team & Password Reset** panel to generate 20-minute single-use reset links or set passwords directly.
   - **Database Audit Trail (`AuditLog`)**: Records every `CREATE`, `UPDATE`, `DELETE`, `EXPORT_DOCX`, `EXPORT_GDOCS`, `RESET_PASSWORD`, and `UPDATE_USER` action with user identity, timestamp, and field-level diffs.
 

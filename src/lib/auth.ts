@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify, decodeJwt } from "jose";
 import { cookies } from "next/headers";
+import { prisma } from "./prisma";
 
 export interface SessionUser {
   id: string;
@@ -53,7 +54,25 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifySessionToken(token);
+  const session = await verifySessionToken(token);
+  if (!session) return null;
+
+  // Always read the live role from DB so Admin role changes apply immediately
+  try {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: session.id },
+      select: { id: true, name: true, email: true, role: true },
+    });
+    if (!dbUser) return null;
+    return {
+      id: dbUser.id,
+      name: dbUser.name,
+      email: dbUser.email,
+      role: dbUser.role,
+    };
+  } catch {
+    return session;
+  }
 }
 
 export function getSessionCookieConfig(token: string) {

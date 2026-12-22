@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     }
 
     const userCount = await prisma.user.count();
-    const role = userCount === 0 ? "ADMIN" : "EDITOR";
+    const role = userCount === 0 ? "ADMIN" : "VIEWER";
     const passwordHash = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.create({
