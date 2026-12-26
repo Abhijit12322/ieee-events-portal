@@ -20,8 +20,6 @@ import {
   Database,
   ExternalLink,
   Users,
-  PenTool,
-  BadgeCheck,
 } from "lucide-react";
 import { EventRecord, AuditLogRecord } from "@/lib/types";
 import { SessionUser } from "@/lib/auth";
@@ -734,24 +732,19 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Digital Signature & Portal Footer */}
-      <footer className="no-print mt-auto border-t border-slate-200 bg-white/80 backdrop-blur-sm">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-slate-500">
-            IEEE Dibrugarh University Student Branch • Events Record &amp;
-            Document Portal
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-ieee-navy/20 bg-ieee-ice/60 px-4 py-1.5 shadow-sm">
-            <PenTool className="w-3.5 h-3.5 text-ieee-navy" />
-            <span className="text-[11px] uppercase tracking-wider text-slate-500 font-medium">
-              Digital Signature
-            </span>
-            <span className="text-slate-300">|</span>
-            <span className="font-serif italic font-semibold text-sm text-ieee-dark tracking-wide">
+      {/* Copyright & Signature Footer */}
+      <footer className="no-print mt-auto border-t border-slate-200 bg-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+          <p>
+            &copy; {new Date().getFullYear()} IEEE Dibrugarh University Student
+            Branch. All rights reserved.
+          </p>
+          <p>
+            Developed by{" "}
+            <span className="font-medium text-slate-800">
               Abhijit Chakraborty
             </span>
-            <BadgeCheck className="w-4 h-4 text-ieee-navy" />
-          </div>
+          </p>
         </div>
       </footer>
 
