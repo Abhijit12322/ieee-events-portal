@@ -20,6 +20,8 @@ import {
   Database,
   ExternalLink,
   Users,
+  PenTool,
+  BadgeCheck,
 } from "lucide-react";
 import { EventRecord, AuditLogRecord } from "@/lib/types";
 import { SessionUser } from "@/lib/auth";
@@ -28,6 +30,7 @@ import EventModal from "@/components/EventModal";
 import ReportPreview from "@/components/ReportPreview";
 import AuditLogView from "@/components/AuditLogView";
 import UsersModal from "@/components/UsersModal";
+import BlurLoader from "@/components/BlurLoader";
 
 type TabType = "events" | "preview" | "audit";
 
@@ -49,6 +52,7 @@ export default function HomePage() {
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventRecord | null>(null);
   const [gdocsModalOpen, setGdocsModalOpen] = useState(false);
+  const [exportingDocx, setExportingDocx] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -194,10 +198,33 @@ export default function HomePage() {
     }
   };
 
-  const handleDownloadDocx = () => {
-    const params = new URLSearchParams();
-    if (selectedYear !== "all") params.set("year", selectedYear);
-    window.location.href = `/api/export/docx?${params.toString()}`;
+  const handleDownloadDocx = async () => {
+    setExportingDocx(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedYear !== "all") params.set("year", selectedYear);
+      const res = await fetch(`/api/export/docx?${params.toString()}`);
+      if (!res.ok) {
+        alert("Failed to generate .DOCX report.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download =
+        selectedYear !== "all"
+          ? `IEEE_Events_${selectedYear}.docx`
+          : "IEEE_Events_Report.docx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      alert("Network error while exporting .DOCX.");
+    } finally {
+      setExportingDocx(false);
+    }
   };
 
   const handleDownloadCsv = () => {
@@ -705,6 +732,38 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Digital Signature & Portal Footer */}
+      <footer className="no-print mt-auto border-t border-slate-200 bg-white/80 backdrop-blur-sm">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-xs text-slate-500">
+            IEEE Dibrugarh University Student Branch • Events Record &amp;
+            Document Portal
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-ieee-navy/20 bg-ieee-ice/60 px-4 py-1.5 shadow-sm">
+            <PenTool className="w-3.5 h-3.5 text-ieee-navy" />
+            <span className="text-[11px] uppercase tracking-wider text-slate-500 font-medium">
+              Digital Signature
+            </span>
+            <span className="text-slate-300">|</span>
+            <span className="font-serif italic font-semibold text-sm text-ieee-dark tracking-wide">
+              Abhijit Chakraborty
+            </span>
+            <BadgeCheck className="w-4 h-4 text-ieee-navy" />
+          </div>
+        </div>
+      </footer>
+
+      {/* Blur Loading Screen */}
+      {(loading || exportingDocx) && (
+        <BlurLoader
+          message={
+            exportingDocx
+              ? "Generating Word / Google Docs (.DOCX)..."
+              : "Loading IEEE Events Portal..."
+          }
+        />
       )}
     </div>
   );
